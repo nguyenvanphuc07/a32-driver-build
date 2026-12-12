@@ -1,0 +1,61 @@
+name: Build driver module
+on: workflow_dispatch
+permissions:
+  contents: read
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  module:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev make zip
+
+      - name: Fetch ZyC clang 14 (same toolchain as Aigis CI)
+        run: ZYC_CLANG_CACHE="$RUNNER_TEMP/archives" bash scripts/fetch_zyc_clang.sh "$RUNNER_TEMP/zyc"
+
+      - name: Fetch Aigis kernel source
+        run: git clone --depth 1 -b bpf-5.15-legion https://github.com/SlamZDank/Aigis-Kernel-A32 "$RUNNER_TEMP/kernel"
+
+      - name: Prepare kernel with exact running config, then build module
+        run: |
+          set -e
+          TC="$RUNNER_TEMP/zyc"
+          export PATH="$TC/bin:$PATH"
+          export ARCH=arm64
+          export ANDROID_MAJOR_VERSION=r
+          export CROSS_COMPILE="$TC/bin/aarch64-linux-gnu-"
+          export CROSS_COMPILE_ARM32="$TC/bin/arm-linux-gnueabi-"
+          export CC="$TC/bin/clang"
+          export LD="$TC/bin/ld.lld"
+          export AS="$TC/bin/llvm-as"
+          export NM="$TC/bin/llvm-nm"
+          export STRIP="$TC/bin/llvm-strip"
+          export OBJCOPY="$TC/bin/llvm-objcopy"
+          export OBJDUMP="$TC/bin/llvm-objdump"
+          export READELF="$TC/bin/llvm-readelf"
+          export KCFLAGS=' -w -pipe -O3'
+          export CONFIG_SECTION_MISMATCH_WARN_ONLY=y
+          export KBUILD_BUILD_USER=Najip
+          export KBUILD_BUILD_HOST=github
+          export LOCALVERSION='-forkby-gh.Najip'
+          if [ -d "$TC/compat-lib" ]; then export LD_LIBRARY_PATH="$TC/compat-lib:${LD_LIBRARY_PATH:-}"; fi
+
+          cp kconfig_aigis "$RUNNER_TEMP/kernel/.config"
+          cd "$RUNNER_TEMP/kernel"
+          make ARCH=arm64 CONFIG_SECTION_MISMATCH_WARN_ONLY=y olddefconfig
+          make ARCH=arm64 CONFIG_SECTION_MISMATCH_WARN_ONLY=y modules_prepare
+          make ARCH=arm64 CONFIG_SECTION_MISMATCH_WARN_ONLY=y LD="$TC/bin/ld.lld" KCFLAGS=' -w -pipe -O3' M="$GITHUB_WORKSPACE/driver" modules
+
+          ls -la "$GITHUB_WORKSPACE/driver"/*.ko
+
+      - name: Upload module
+        uses: actions/upload-artifact@v4
+        with:
+          name: rt-module
+          path: driver/*.ko
+          if-no-files-found: error
