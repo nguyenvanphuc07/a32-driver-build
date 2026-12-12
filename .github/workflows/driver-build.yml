@@ -23,8 +23,11 @@ jobs:
 
       - name: Prepare kernel with exact running config, then build module
         run: |
-          set -e
+          set -ex
           TC="$RUNNER_TEMP/zyc"
+          echo "RUNNER_TEMP=$RUNNER_TEMP"
+          ls -la "$RUNNER_TEMP/kernel/drivers" | head -5 || true
+          ls -lad "$RUNNER_TEMP/kernel/drivers/kernelsu" || true
           # drivers/kernelsu is a submodule in the Aigis tree; a stub keeps the
           # Kconfig tree parseable. The root module code is irrelevant for an
           # external driver module (and the submodule repo may be gone).
