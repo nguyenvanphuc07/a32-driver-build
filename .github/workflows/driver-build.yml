@@ -30,17 +30,18 @@ jobs:
           ls -lad "$RUNNER_TEMP/kernel/drivers/kernelsu" || true
           # The tree references submodule paths (drivers/kernelsu, fs/nomount,
           # ...) that the plain clone does not populate. Create empty stubs at
-          # the real target (following dangling symlinks) so Kconfig parses.
+          # the canonical target (symlinks included) so Kconfig parses.
           cd "$RUNNER_TEMP/kernel"
-          grep -rhoE '^[[:space:]]*source[[:space:]]+"[^"]+"' --include=Kconfig . \
-            | sed -E 's/.*"(.*)"/\1/' | sort -u | while read -r f; do
-              if [ -L "$f" ] && [ ! -e "$f" ]; then
-                t=$(readlink -m "$f" 2>/dev/null || true)
-                if [ -n "$t" ]; then mkdir -p "$(dirname "$t")" && : > "$t" && echo "stub $f -> $t"; fi
-              elif [ ! -e "$f" ]; then
-                mkdir -p "$(dirname "$f")" && : > "$f" && echo "stub $f"
-              fi
-            done
+          for f in $(grep -rhoE '^[[:space:]]*source[[:space:]]+"[^"]+"' --include=Kconfig . \
+                     | sed -E 's/.*"(.*)"/\1/' | sort -u); do
+            if [ ! -e "$f" ]; then
+              t=$(readlink -m "$f")
+              mkdir -p "$(dirname "$t")" || true
+              : > "$t" || true
+              if [ -e "$f" ]; then echo "stub ok $f"; else echo "STUB FAILED $f"; fi
+            fi
+          done
+          ls -la "$RUNNER_TEMP/kernel/KernelSU/kernel" 2>/dev/null | head -4 || true
           cd - >/dev/null
           export PATH="$TC/bin:$PATH"
           export ARCH=arm64
