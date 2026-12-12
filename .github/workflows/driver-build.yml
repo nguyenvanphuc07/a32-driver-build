@@ -35,7 +35,8 @@ jobs:
           grep -rhoE '^[[:space:]]*source[[:space:]]+"[^"]+"' --include=Kconfig . \
             | sed -E 's/.*"(.*)"/\1/' | sort -u | while read -r f; do
               if [ -L "$f" ] && [ ! -e "$f" ]; then
-                t=$(readlink -f "$f") && mkdir -p "$(dirname "$t")" && : > "$t" && echo "stub $f -> $t"
+                t=$(readlink -m "$f" 2>/dev/null || true)
+                if [ -n "$t" ]; then mkdir -p "$(dirname "$t")" && : > "$t" && echo "stub $f -> $t"; fi
               elif [ ! -e "$f" ]; then
                 mkdir -p "$(dirname "$f")" && : > "$f" && echo "stub $f"
               fi
