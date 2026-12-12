@@ -28,15 +28,13 @@ jobs:
           echo "RUNNER_TEMP=$RUNNER_TEMP"
           ls -la "$RUNNER_TEMP/kernel/drivers" | head -5 || true
           ls -lad "$RUNNER_TEMP/kernel/drivers/kernelsu" || true
-          # drivers/kernelsu is a submodule in the Aigis tree; a stub keeps the
-          # Kconfig tree parseable. The root module code is irrelevant for an
-          # external driver module (and the submodule repo may be gone).
-          if [ ! -s "$RUNNER_TEMP/kernel/drivers/kernelsu/Kconfig" ]; then
-            mkdir -p "$RUNNER_TEMP/kernel/drivers/kernelsu"
-            : > "$RUNNER_TEMP/kernel/drivers/kernelsu/Kconfig"
-            : > "$RUNNER_TEMP/kernel/drivers/kernelsu/Makefile"
-            echo "kernelsu stub created"
-          fi
+          # drivers/kernelsu is a symlink to ../KernelSU/kernel (a submodule).
+          # A stub at the symlink target keeps the Kconfig tree parseable; the
+          # root module code is irrelevant for an external driver module.
+          mkdir -p "$RUNNER_TEMP/kernel/KernelSU/kernel"
+          [ -s "$RUNNER_TEMP/kernel/KernelSU/kernel/Kconfig" ] || : > "$RUNNER_TEMP/kernel/KernelSU/kernel/Kconfig"
+          [ -s "$RUNNER_TEMP/kernel/KernelSU/kernel/Makefile" ] || : > "$RUNNER_TEMP/kernel/KernelSU/kernel/Makefile"
+          echo "kernelsu stub ready"
           export PATH="$TC/bin:$PATH"
           export ARCH=arm64
           export ANDROID_MAJOR_VERSION=r
