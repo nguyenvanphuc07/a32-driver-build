@@ -28,13 +28,19 @@ jobs:
           echo "RUNNER_TEMP=$RUNNER_TEMP"
           ls -la "$RUNNER_TEMP/kernel/drivers" | head -5 || true
           ls -lad "$RUNNER_TEMP/kernel/drivers/kernelsu" || true
-          # drivers/kernelsu is a symlink to ../KernelSU/kernel (a submodule).
-          # A stub at the symlink target keeps the Kconfig tree parseable; the
-          # root module code is irrelevant for an external driver module.
-          mkdir -p "$RUNNER_TEMP/kernel/KernelSU/kernel"
-          [ -s "$RUNNER_TEMP/kernel/KernelSU/kernel/Kconfig" ] || : > "$RUNNER_TEMP/kernel/KernelSU/kernel/Kconfig"
-          [ -s "$RUNNER_TEMP/kernel/KernelSU/kernel/Makefile" ] || : > "$RUNNER_TEMP/kernel/KernelSU/kernel/Makefile"
-          echo "kernelsu stub ready"
+          # The tree references submodule paths (drivers/kernelsu, fs/nomount,
+          # ...) that the plain clone does not populate. Create empty stubs at
+          # the real target (following dangling symlinks) so Kconfig parses.
+          cd "$RUNNER_TEMP/kernel"
+          grep -rhoE '^[[:space:]]*source[[:space:]]+"[^"]+"' --include=Kconfig . \
+            | sed -E 's/.*"(.*)"/\1/' | sort -u | while read -r f; do
+              if [ -L "$f" ] && [ ! -e "$f" ]; then
+                t=$(readlink -f "$f") && mkdir -p "$(dirname "$t")" && : > "$t" && echo "stub $f -> $t"
+              elif [ ! -e "$f" ]; then
+                mkdir -p "$(dirname "$f")" && : > "$f" && echo "stub $f"
+              fi
+            done
+          cd - >/dev/null
           export PATH="$TC/bin:$PATH"
           export ARCH=arm64
           export ANDROID_MAJOR_VERSION=r
