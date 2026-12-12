@@ -25,6 +25,16 @@ jobs:
         run: |
           set -e
           TC="$RUNNER_TEMP/zyc"
+          # drivers/kernelsu is a submodule in the Aigis tree; if it cannot be
+          # fetched (repo gone), a stub keeps the Kconfig tree parseable. The
+          # root module code is irrelevant for an external driver module.
+          git -C "$RUNNER_TEMP/kernel" submodule update --init --depth 1 -- drivers/kernelsu || true
+          if [ ! -s "$RUNNER_TEMP/kernel/drivers/kernelsu/Kconfig" ]; then
+            mkdir -p "$RUNNER_TEMP/kernel/drivers/kernelsu"
+            : > "$RUNNER_TEMP/kernel/drivers/kernelsu/Kconfig"
+            : > "$RUNNER_TEMP/kernel/drivers/kernelsu/Makefile"
+            echo "kernelsu stub created"
+          fi
           export PATH="$TC/bin:$PATH"
           export ARCH=arm64
           export ANDROID_MAJOR_VERSION=r
