@@ -260,7 +260,7 @@ static int __init kernel_mem_init(void)
 {
 	int ret;
 
-	ret = alloc_chrdev_region(&mem_tool_dev_t, 0, 1, "mem_tool");
+	ret = alloc_chrdev_region(&mem_tool_dev_t, 0, 1, DEV_NAME);
 	if (ret < 0)
 		return ret;
 
